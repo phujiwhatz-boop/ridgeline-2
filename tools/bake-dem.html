@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>DEM bake</title></head>
+<body style="font:13px monospace">
+<!-- One-off helper: samples AWS Terrain Tiles (USGS 3DEP in the US) onto a local metre grid and prints it as base64 Int16 (height x4, row deltas).
+     Used to bake real elevation into resorts/bearvalley.js. Not part of the game. -->
+<div id="st">starting…</div><pre id="meta"></pre><pre id="out" style="white-space:pre-wrap;word-break:break-all"></pre>
+<script>
+const Q=new URLSearchParams(location.search);
+const LON0=+(Q.get('lon0')||-120.053),LAT0=+(Q.get('lat0')||38.4865),X0=+(Q.get('x0')||-1900),Z0=+(Q.get('z0')||-2300),STEP=+(Q.get('step')||10),NX=+(Q.get('nx')||381),NZ=+(Q.get('nz')||456),Z=+(Q.get('z')||15);
+const phi=LAT0*Math.PI/180,MX=111412.84*Math.cos(phi)-93.5*Math.cos(3*phi),MZ=111132.92-559.82*Math.cos(2*phi)+1.175*Math.cos(4*phi);
+const toLL=(x,z)=>[LON0+x/MX,LAT0-z/MZ];
+const W=2**Z*256,gx=lon=>(lon+180)/360*W,gy=lat=>{const r=lat*Math.PI/180;return(1-Math.asinh(Math.tan(r))/Math.PI)/2*W};
+const st=document.getElementById('st');
+(async()=>{
+  const c=[toLL(X0,Z0),toLL(X0+(NX-1)*STEP,Z0+(NZ-1)*STEP)];
+  const tx0=Math.floor(gx(c[0][0])/256)-1,tx1=Math.floor(gx(c[1][0])/256)+1,ty0=Math.floor(gy(c[0][1])/256)-1,ty1=Math.floor(gy(c[1][1])/256)+1;
+  const tiles=new Map();let n=0;const total=(tx1-tx0+1)*(ty1-ty0+1);
+  await Promise.all([...Array(total)].map(async(_,k)=>{const tx=tx0+k%(tx1-tx0+1),ty=ty0+Math.floor(k/(tx1-tx0+1));
+    const img=new Image();img.crossOrigin='anonymous';img.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${tx}/${ty}.png`;await img.decode();
+    const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');g.drawImage(img,0,0);const d=g.getImageData(0,0,256,256).data,h=new Float32Array(65536);
+    for(let i=0;i<65536;i++)h[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;tiles.set(tx+','+ty,h);st.textContent='tiles '+(++n)+'/'+total}));
+  const px=(X,Y)=>{const tx=Math.floor(X/256),ty=Math.floor(Y/256),t=tiles.get(tx+','+ty);return t[(Y-ty*256)*256+(X-tx*256)]};
+  const samp=(lon,lat)=>{const X=gx(lon)-.5,Y=gy(lat)-.5,i=Math.floor(X),j=Math.floor(Y),u=X-i,v=Y-j;return px(i,j)*(1-u)*(1-v)+px(i+1,j)*u*(1-v)+px(i,j+1)*(1-u)*v+px(i+1,j+1)*u*v};
+  const q=new Int16Array(NX*NZ);let mn=1e9,mx=-1e9;
+  for(let j=0;j<NZ;j++){let prev=0;for(let i=0;i<NX;i++){const[lon,lat]=toLL(X0+i*STEP,Z0+j*STEP),h=samp(lon,lat);mn=Math.min(mn,h);mx=Math.max(mx,h);const v=Math.round(h*4);q[j*NX+i]=i?v-prev:v;prev=v}}
+  const cs=new Blob([q.buffer]).stream().pipeThrough(new CompressionStream('deflate'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());
+  let s='';for(let i=0;i<buf.length;i+=8192)s+=String.fromCharCode(...buf.subarray(i,i+8192));const b64=btoa(s);
+  document.getElementById('meta').textContent=JSON.stringify({LON0,LAT0,X0,Z0,STEP,NX,NZ,Z,MX,MZ,min:mn,max:mx,bytes:buf.length,b64len:b64.length});
+  // split into numbered lines so it can be read back in pieces
+  const L=[];for(let i=0;i<b64.length;i+=4000)L.push('#'+(i/4000)+' '+b64.slice(i,i+4000));document.getElementById('out').textContent=L.join('\n');st.textContent='done';
+})().catch(e=>{st.textContent='ERROR '+e})
+</script></body></html>
