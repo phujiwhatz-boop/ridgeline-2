@@ -23,6 +23,11 @@ const st=document.getElementById('st');
   const samp=(lon,lat)=>{const X=gx(lon)-.5,Y=gy(lat)-.5,i=Math.floor(X),j=Math.floor(Y),u=X-i,v=Y-j;return px(i,j)*(1-u)*(1-v)+px(i+1,j)*u*(1-v)+px(i,j+1)*(1-u)*v+px(i+1,j+1)*u*v};
   const q=new Int16Array(NX*NZ);let mn=1e9,mx=-1e9;
   for(let j=0;j<NZ;j++){let prev=0;for(let i=0;i<NX;i++){const[lon,lat]=toLL(X0+i*STEP,Z0+j*STEP),h=samp(lon,lat);mn=Math.min(mn,h);mx=Math.max(mx,h);const v=Math.round(h*4);q[j*NX+i]=i?v-prev:v;prev=v}}
+  if(Q.get('img')){ // draw the grid as pixels: R,G = (h-1400)*16, B = check byte; read back from a lossless screenshot
+    document.body.style.margin='0';document.body.innerHTML='';const cv=document.createElement('canvas');cv.width=NX;cv.height=NZ;cv.style.cssText='display:block;width:'+NX/devicePixelRatio+'px;height:'+NZ/devicePixelRatio+'px;image-rendering:pixelated';
+    document.body.style.background='#000';document.body.append(cv);const g=cv.getContext('2d'),im=g.createImageData(NX,NZ);
+    for(let j=0;j<NZ;j++){let acc=0;for(let i=0;i<NX;i++){acc+=q[j*NX+i];const v=Math.max(0,Math.min(65535,Math.round((acc/4-1400)*16))),R=v>>8,G=v&255,k=(j*NX+i)*4;im.data[k]=R;im.data[k+1]=G;im.data[k+2]=(R*7+G*13+i+j)&255;im.data[k+3]=255}}
+    g.putImageData(im,0,0);document.title='img ready dpr '+devicePixelRatio;return}
   const cs=new Blob([q.buffer]).stream().pipeThrough(new CompressionStream('deflate'));const buf=new Uint8Array(await new Response(cs).arrayBuffer());
   let s='';for(let i=0;i<buf.length;i+=8192)s+=String.fromCharCode(...buf.subarray(i,i+8192));const b64=btoa(s);
   document.getElementById('meta').textContent=JSON.stringify({LON0,LAT0,X0,Z0,STEP,NX,NZ,Z,MX,MZ,min:mn,max:mx,bytes:buf.length,b64len:b64.length});
