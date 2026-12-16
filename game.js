@@ -805,7 +805,6 @@ requestAnimationFrame(frame);
 (async()=>{
   fixedWorld=new FixedWorld();
   await fixedWorld.build(p=>{$('loadBar').style.width=Math.round(p*100)+'%'});
-  if(RES.id==='bearvalley'&&window.BEAR_DEM_STATUS)toast(BEAR_DEM_STATUS);
   useWorld(fixedWorld);world.update(RES.home.x,RES.home.z,500);buildMap();
   $('loading').hidden=true;$('goFixed').disabled=false;
 })();

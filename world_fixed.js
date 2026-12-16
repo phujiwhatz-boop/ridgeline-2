@@ -25,13 +25,11 @@ class FixedWorld{
   async build(progress){
     const{nx,nz,x0,z0,res}=FX,N=nx*nz;
     progress(.02);await sleep();
-    let dem=null;
-    if(RES.id==='bearvalley'&&window.loadBearValleyUSGS1m){try{dem=await window.loadBearValleyUSGS1m();}catch(err){window.BEAR_DEM_STATUS='USGS 1-meter DEM unavailable: '+(err&&err.message?err.message:String(err))+'; using the included terrain fallback.';console.warn(window.BEAR_DEM_STATUS);}}
-    const fill=dem?(()=>0):buildFill();
+    const fill=buildFill();
     const low=new Float32Array(N),det=new Float32Array(N);
     this.h=new Float32Array(N);this.gr=new Float32Array(N);this.gdx=new Float32Array(N);this.gdz=new Float32Array(N);
     this.pd=new Float32Array(N).fill(1e9);this.pid=new Uint8Array(N);this.free=new Uint8Array(N);
-    for(let j=0;j<nz;j++){const z=z0+j*res;for(let i=0;i<nx;i++){const x=x0+i*res,k=j*nx+i;low[k]=dem?dem.grid[k]:terrainRaw(x,z)+fill(x,z);det[k]=dem?0:rawDet(x,z)}
+    for(let j=0;j<nz;j++){const z=z0+j*res;for(let i=0;i<nx;i++){const x=x0+i*res,k=j*nx+i;low[k]=terrainRaw(x,z)+fill(x,z);det[k]=rawDet(x,z)}
       if(j%60===0){progress(.05+.42*j/nz);await sleep()}}
     const lowAt=(x,z)=>{let fx=clamp((x-x0)/res,0,nx-1.001),fz=clamp((z-z0)/res,0,nz-1.001);const i=fx|0,j=fz|0,u=fx-i,w=fz-j,k=j*nx+i;
       const a=low[k],b=low[k+1],c=low[k+nx],d=low[k+nx+1];return a+(b-a)*u+((c+(d-c)*u)-(a+(b-a)*u))*w};

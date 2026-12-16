@@ -47,12 +47,11 @@ and open http://localhost:8000.
 - `lib/three.min.js`, `lib/peerjs.min.js`: libraries, included so the game doesn't depend on other websites
 
 
-## Bear Valley map data
+## Bear Valley
 
-The Bear Valley resort option uses ski-run and aerialway alignments from the supplied OpenStreetMap extract (`map.osm`). The game converts those geographic paths into its local terrain coordinates and builds a playable terrain around the mapped lift-served ridges. OpenStreetMap data is available under the Open Database License (ODbL): https://www.openstreetmap.org/copyright. The terrain elevations and visual details are procedural approximations; the supplied extract does not provide a complete elevation model.
+Bear Valley is built from real data:
 
-## Bear Valley elevation terrain
-
-Bear Valley uses the supplied OpenStreetMap ski-run and lift geometry. On startup, `dem.js` queries the official USGS 3DEP Seamless 1-meter DEM index for the resort extent and downloads intersecting GeoTIFF elevation tiles when coverage is available. It resamples those bare-earth elevations onto the game's terrain grid. If USGS 1-meter coverage is incomplete or the service is unavailable, the game reports that status and uses the included procedural fallback rather than pretending the fallback is real elevation data.
-
-The terrain grid is approximately 2.6 m in ground spacing; the source DEM is queried at 1 m. The game grid is coarser than the source to keep the playable resort performant.
+- **Runs and lifts** come from OpenStreetMap (© OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright), placed at true scale. Lifts are oriented uphill and runs downhill, since several OSM ways are drawn the other way round. The abandoned Cub chair is left out.
+- **Terrain** is real elevation from AWS Terrain Tiles (USGS 3DEP in the US), sampled every 10 m and baked into `resorts/bearvalley.js`, so it loads with no extra downloads. The lodge sits at about 2,360 m and Mt. Reba's summit at about 2,590 m.
+- **South Return** is the one lift that isn't in OpenStreetMap: the southern runs (Lunch Run, Patty's Way, Mayan Ruins and others) end in a valley with no mapped lift, so it carries you back to the summit. A few stranded run ends are extended along the terrain to the nearest lift.
+- `tools/bake-dem.html` is the helper page used to sample the elevation. It isn't part of the game.
